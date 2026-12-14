@@ -1,5 +1,5 @@
-let DATAFILE = "data/season5.json";
-let currentSeason = 5;
+let DATAFILE = "data/season6.json";
+let currentSeason = 6;
 let allData = [];
 let selectedDate = "all";
 let selectedTop = 8;
@@ -19,8 +19,10 @@ function updateFormulaText() {
       tag.textContent = "PTS · ASISTENCIA · BONUS";
     } else if (currentSeason === 3) {
       tag.textContent = "PTS · ASISTENCIA · BONUS";
-    } else if (currentSeason === 4) {
+    } else if (currentSeason === 4 || currentSeason === 5) {
       tag.textContent = "PTS · ASISTENCIA · 2x · RCQ 1.5x";
+    } else if (currentSeason === 6) {
+      tag.textContent = "PTS · ASISTENCIA (1/2) · 2x · RCQ 1.5x";
     }
   }
 
@@ -32,8 +34,10 @@ function updateFormulaText() {
       callout.innerHTML = `Fórmula: <strong>Pts Totales + Asistencias + Bonus</strong> &nbsp;·&nbsp; Bonus <strong>1 pt por cada 5 asistencias</strong>`;
     } else if (currentSeason === 3) {
       callout.innerHTML = `Fórmula: <strong>Pts Totales + Asistencias + Bonus</strong> &nbsp;·&nbsp; Bonus <strong>1 pt por cada 4 asistencias</strong> &nbsp;·&nbsp; Competitivo <strong>2x</strong>`;
-    } else if (currentSeason === 4) {
+    } else if (currentSeason === 4 || currentSeason === 5) {
       callout.innerHTML = `Fórmula: <strong>Pts Totales + Asistencias</strong> &nbsp;·&nbsp; Competitivo <strong>2x</strong> &nbsp;·&nbsp; RCQ <strong>1.5x</strong>`;
+    } else if (currentSeason === 6) {
+      callout.innerHTML = `Fórmula: <strong>Pts Totales + 1 pt c/2 Asistencias</strong> &nbsp;·&nbsp; Competitivo <strong>2x</strong> &nbsp;·&nbsp; RCQ <strong>1.5x</strong>`;
     }
   }
 }
@@ -68,15 +72,8 @@ function getRelMultiplier(rel) {
     return 1; // sin multiplicadores
   }
 
-  if (currentSeason === 4) {
-    // Season 4: Competitivo 2x, RCQ 1.5x, resto 1x
-    if (relNorm.includes("competitivo")) return 2;
-    if (relNorm.includes("rcq")) return 1.5;
-    return 1;
-  }
-
-  if (currentSeason === 5) {
-    // Season 5: Competitivo 2x, RCQ 1.5x, resto 1x
+  if (currentSeason === 4 || currentSeason === 5 || currentSeason === 6) {
+    // Season 4, 5 y 6: Competitivo 2x, RCQ 1.5x, resto 1x
     if (relNorm.includes("competitivo")) return 2;
     if (relNorm.includes("rcq")) return 1.5;
     return 1;
@@ -135,6 +132,8 @@ function setSeason(season) {
     DATAFILE = "data/season4.json";
   } else if (season === "5") {
     DATAFILE = "data/season5.json";
+  } else if (season === "6") {
+    DATAFILE = "data/season6.json";
   }
 }
 // Se llama UNA SOLA VEZ al inicio
@@ -158,7 +157,7 @@ function initDropdownListeners() {
     const li = e.target.closest("li");
     if (!li) return;
 
-    console.log("li clicked:", li.dataset.value); // <-- agrega esto
+    console.log("li clicked:", li.dataset.value);
     console.log("selectedDate antes:", selectedDate);
 
     menu.querySelectorAll("li").forEach((l) => l.classList.remove("active"));
@@ -168,7 +167,7 @@ function initDropdownListeners() {
     menu.classList.remove("open");
 
     selectedDate = li.dataset.value;
-    console.log("selectedDate después:", selectedDate); // <-- y esto
+    console.log("selectedDate después:", selectedDate);
     render();
   });
 }
@@ -289,29 +288,36 @@ function computeFinalPoints(p) {
 
   if (currentSeason === 1) {
     // Season 1: pts + asistencia simple
-    return { att, bonus: 0, finalPts: p.pts + att };
+    return { att, attPts: att, bonus: 0, finalPts: p.pts + att };
   }
 
   if (currentSeason === 2) {
     // Season 2: pts + asistencia + 1 pto cada 5 asistencias
     const bonus = Math.floor(att / 5);
-    return { att, bonus, finalPts: p.pts + att + bonus };
+    return { att, attPts: att, bonus, finalPts: p.pts + att + bonus };
   }
 
   if (currentSeason === 3) {
     // Season 3: pts ponderados + asistencia + 1 pto cada 4 asistencias
     const bonus = Math.floor(att / 4);
-    return { att, bonus, finalPts: p.pts + att + bonus };
+    return { att, attPts: att, bonus, finalPts: p.pts + att + bonus };
   }
 
   if (currentSeason === 4 || currentSeason === 5) {
-    // Season 4: pts ponderados + asistencia, sin bonus
-    return { att, bonus: 0, finalPts: p.pts + att };
+    // Season 4 y 5: pts ponderados + asistencia, sin bonus
+    return { att, attPts: att, bonus: 0, finalPts: p.pts + att };
+  }
+
+  if (currentSeason === 6) {
+    // Season 6: pts ponderados + 1 pto cada 2 asistencias
+    const attPts = Math.floor(att / 2);
+    return { att, attPts, bonus: 0, finalPts: p.pts + attPts };
   }
 
   // Protección: evita que la función devuelva undefined
   return {
     att,
+    attPts: att,
     bonus: 0,
     finalPts: p.pts + att,
   };
@@ -328,8 +334,8 @@ function updateSeasonColumns() {
 function renderFinalRank(players) {
   const final = players
     .map((p) => {
-      const { att, bonus, finalPts } = computeFinalPoints(p);
-      return { ...p, att, bonus, finalPts };
+      const { att, attPts, bonus, finalPts } = computeFinalPoints(p);
+      return { ...p, att, attPts, bonus, finalPts };
     })
     .sort((a, b) => b.finalPts - a.finalPts);
   req("finalRankBody").innerHTML = final
@@ -346,7 +352,7 @@ function renderFinalRank(players) {
       <span class="badge ${p.bonus > 0 ? "badge-green" : "badge-dim"}">${p.bonus}</span><div class="breakdown">${p.att} / 4</div>
       </td>
       
-      <td><span class="pts-big ${i === 0 ? "leader" : ""}">${p.finalPts}</span><div class="breakdown">${p.pts} + ${p.att} + ${p.bonus}</div></td></tr>`;
+      <td><span class="pts-big ${i === 0 ? "leader" : ""}">${p.finalPts}</span><div class="breakdown">${p.pts} + ${p.attPts} + ${p.bonus}</div></td></tr>`;
     })
     .join("");
 }

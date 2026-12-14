@@ -1,6 +1,6 @@
 (() => {
   // Agrega aquí las próximas temporadas cuando estén disponibles.
-  const SEASONS = [1, 2, 3, 4, 5];
+  const SEASONS = [1, 2, 3, 4, 5, 6];
 
   const INITIAL_SEASON = String(SEASONS[SEASONS.length - 1]);
 
